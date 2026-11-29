@@ -221,6 +221,20 @@ const pageDescription =
     pointer-events: none;
   }
 
+  /*
+   * A mark this small gets few pixels, and its edges alias below 2× density.
+   * There the canvas is laid out at twice the size and scaled back down:
+   * Shaders sizes it from the untransformed box, so it renders 2× the pixels
+   * while the mark-to-canvas ratio (and so the chrome's look) stays the same.
+   */
+  @media (max-resolution: 1.99dppx) {
+    .logo-canvas {
+      width: calc(var(--logo-width) * 1.2 * 2);
+      height: calc(var(--logo-width) * 2 * 2);
+      scale: 0.5;
+    }
+  }
+
   :root[data-logo-shader="ready"] .logo-canvas,
   :root[data-background-shader="ready"] .background {
     opacity: 1;
