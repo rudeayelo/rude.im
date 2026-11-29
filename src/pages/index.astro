@@ -65,7 +65,7 @@ const pageDescription =
     --link: #a7adb0;
     --link-hover: #e4e6e7;
     --logo-tint: #d6f1ff;
-    /* Phones: lettermark width (it bleeds past both edges) and the gap above its visible top. */
+    /* Phones: lettermark width (it bleeds past both edges) and the gap above it. */
     --mark-size-mobile: 120vw;
     --mark-top-mobile: 6svh;
     font-synthesis: none;
@@ -177,8 +177,7 @@ const pageDescription =
 
   /*
    * The layout box is exactly the lettermark (572 × 505); the fallback mark
-   * fills it, rotated to match the chrome, so the fallback → chrome swap never
-   * moves. Chrome draws the mark relative to its canvas height: at scale 0.55
+   * fills it like the chrome does, so the fallback → chrome swap never moves. Chrome draws the mark relative to its canvas height: at scale 0.55
    * the mark fills this box when the canvas is twice the box tall, and the
    * chrome's look (bevel, doming) depends on that ratio, so the height stays
    * 2×. The width doesn't change the mark, so it is capped at the wrapper:
@@ -205,7 +204,6 @@ const pageDescription =
     background: var(--logo-tint);
     opacity: 0.72;
     mask: url("/brand/logo.svg") center / contain no-repeat;
-    rotate: -7deg;
   }
 
   .logo-canvas {
@@ -252,8 +250,7 @@ const pageDescription =
     .card {
       justify-content: flex-start;
       gap: 3lh;
-      /* The 353° rotation lifts the mark ~3.1 % of its width above its box. */
-      padding: calc(var(--mark-top-mobile) + var(--mark-size-mobile) * 0.031) 0 48px;
+      padding: var(--mark-top-mobile) 0 48px;
     }
 
     .logo {

@@ -238,7 +238,6 @@ const start = async () => {
                   warmColor: "#FFA94D",
                   coolColor: "#0B96E0",
                   scale: 0.55,
-                  rotation: 353,
                   bevelWidth: 0.025,
                   curvature: 0.6,
                   softness: 0.61,
