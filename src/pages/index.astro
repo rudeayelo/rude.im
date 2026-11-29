@@ -65,9 +65,6 @@ const pageDescription =
     --link: #a7adb0;
     --link-hover: #e4e6e7;
     --logo-tint: #d6f1ff;
-    /* Phones: lettermark width (it bleeds past both edges) and the gap above it. */
-    --mark-size-mobile: 120vw;
-    --mark-top-mobile: 6svh;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -124,7 +121,11 @@ const pageDescription =
     }
   }
 
-  /* Tablet (601–1023 px): mark above, text below. */
+  /*
+   * Mark and text as one group, centred in the viewport; when it is taller
+   * the page simply scrolls from the top. Phones: one column, the mark above
+   * the text on its left edge. From 680 px: mark left, text right.
+   */
   .card {
     box-sizing: border-box;
     display: flex;
@@ -133,42 +134,42 @@ const pageDescription =
     justify-content: center;
     gap: 2lh;
     min-height: 100svh;
-    padding: 48px 16px;
+    padding: 48px 24px;
     /* The logo canvas is twice the mark; its transparent edge mustn't add scroll. */
     overflow-y: clip;
     /* The homepage reads in Allo; .type-body keeps the size (18 px on desktop, below). */
     font-family: "Allo", system-ui, sans-serif;
     line-height: 1.5;
-    /* Left-aligned text everywhere; the blocks themselves are placed by flex/grid. */
     text-align: start;
   }
 
   /*
-   * The mark's own wrapper: full width, and it clips the mark where it bleeds.
-   * It is also the size container the logo canvas is measured against.
+   * The text column. The mark's wrapper shares its width and is the size
+   * container the mark is measured against (cqw).
    */
+  .mark,
+  .copy {
+    width: 100%;
+    /* em, not ch: the width must not change when the web font swaps in. */
+    max-width: 24.25em;
+  }
+
   .mark {
     container-type: inline-size;
     display: flex;
-    align-self: stretch;
-    align-items: center;
-    justify-content: center;
-    overflow-x: clip;
   }
 
   .copy {
     display: flex;
     flex-direction: column;
     gap: 1lh;
-    /* em, not ch: the width must not change when the web font swaps in. */
-    max-width: 24.25em;
   }
 
   .copy p {
     margin: 0;
   }
 
-  /* Desktop: a step up beside the larger mark (homepage only; the styleguide keeps 16.5 px). */
+  /* Desktop: a step up for the text (homepage only; the styleguide keeps 16.5 px). */
   @media (min-width: 1024px) {
     .card {
       font-size: 18px;
@@ -177,20 +178,23 @@ const pageDescription =
 
   /*
    * The layout box is exactly the lettermark (572 × 505); the fallback mark
-   * fills it like the chrome does, so the fallback → chrome swap never moves. Chrome draws the mark relative to its canvas height: at scale 0.55
-   * the mark fills this box when the canvas is twice the box tall, and the
-   * chrome's look (bevel, doming) depends on that ratio, so the height stays
-   * 2×. The width doesn't change the mark, so it is capped at the wrapper:
-   * Shaders renders a canvas larger than the viewport at reduced resolution
-   * (by viewport ÷ canvas size), and a bleeding mark would otherwise blur.
+   * fills it like the chrome does, so the fallback → chrome swap never moves.
+   * Chrome draws the mark relative to its canvas height: at scale 0.55 the
+   * mark fills this box when the canvas is twice the box tall, and the
+   * chrome's look (bevel, doming) depends on that ratio, so the canvas stays
+   * 2× tall (and a little wider than the box, for the edge highlights).
    */
   .logo {
-    --logo-width: clamp(168px, 44vw, 264px);
+    /* Phones: half the text column. */
+    --logo-width: 50cqw;
     position: relative;
     flex: none;
     width: var(--logo-width);
     aspect-ratio: 572 / 505;
     margin: 0;
+    /* An h1: take the card's font size and line height so lh matches the text. */
+    font-size: inherit;
+    line-height: inherit;
   }
 
   .logo-mark {
@@ -210,7 +214,7 @@ const pageDescription =
     position: absolute;
     top: 50%;
     left: 50%;
-    width: min(100cqw, calc(var(--logo-width) * 2));
+    width: calc(var(--logo-width) * 1.2);
     height: calc(var(--logo-width) * 2);
     translate: -50% -50%;
     opacity: 0;
@@ -245,42 +249,24 @@ const pageDescription =
     }
   }
 
-  /* Phones: a huge mark near the top, bleeding past both edges; text below. */
-  @media (max-width: 600px) {
-    .card {
-      justify-content: flex-start;
-      gap: 3lh;
-      padding: var(--mark-top-mobile) 0 48px;
-    }
-
-    .logo {
-      --logo-width: var(--mark-size-mobile);
-    }
-
-    .copy {
-      padding: 0 24px;
-    }
-  }
-
   /*
-   * Desktop, "Pair": mark and text as one centered, contained
-   * pair, the text vertically centred on the mark.
+   * From 680 px the pair fits side by side: mark left, text right, centred
+   * on the page and on each other. The mark is 1.2× the text block's height
+   * (6lh against 5lh: three tagline lines, the 1lh gap and the role line),
+   * in lh so it follows the text size.
    */
-  @media (min-width: 1024px) {
+  @media (min-width: 680px) {
     .card {
       display: grid;
-      grid-template-columns: minmax(0, 48fr) minmax(0, 52fr);
+      /* The mark's own width (its wrapper is a size container, so not auto). */
+      grid-template-columns: calc(6lh * 572 / 505) 24.25em;
+      justify-content: center;
       align-items: center;
-      gap: 0 5vw;
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 48px 6vw;
-      text-align: start;
+      gap: 0 2lh;
     }
 
-    /* At most half the viewport tall, so the 2× canvas renders at full resolution. */
     .logo {
-      --logo-width: min(34vw, 440px, 50svh);
+      --logo-width: calc(6lh * 572 / 505);
     }
   }
 </style>
