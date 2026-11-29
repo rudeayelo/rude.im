@@ -3,9 +3,6 @@ import "../styles/allo.css";
 import "../styles/links.css";
 import "../styles/typography.css";
 
-// Drop the Ironhack quote by flipping this to false.
-const SHOW_QUOTE = true;
-
 const pageTitle = "Rude Ayelo";
 const pageDescription =
   "I lead teams building products at scale, aligning leadership, product vision and UX to drive clarity, quality and momentum.";
@@ -50,17 +47,6 @@ const pageDescription =
           vision and UX to drive clarity, quality and momentum.
         </p>
         <p>Engineering lead at <a href="https://g2.com">G2</a></p>
-        {
-          SHOW_QUOTE && (
-            <figure class="quote">
-              <figcaption>I was once told</figcaption>
-              <blockquote>
-                <p>“You’re not rude at all”</p>
-              </blockquote>
-              <p>— Ironhack student, 2015</p>
-            </figure>
-          )
-        }
       </div>
     </main>
     <script>
@@ -257,14 +243,6 @@ const pageDescription =
     :root[data-background-shader="ready"] .background {
       transition: opacity 600ms ease;
     }
-  }
-
-  .quote {
-    margin: 1lh 0 0;
-  }
-
-  .quote blockquote {
-    margin: 0;
   }
 
   /* Phones: a huge mark near the top, bleeding past both edges; text below. */
