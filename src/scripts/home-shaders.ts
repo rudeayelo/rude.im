@@ -84,6 +84,8 @@ type Layer = {
   motion: (still: boolean) => Record<string, Record<string, unknown>>;
   /** The queued mark check, if any. */
   frame?: number;
+  /** The queued pause that waits for one frame with the still props. */
+  settle?: number;
 };
 
 // Set before first paint by the head script (?theme= override, else the system).
@@ -143,6 +145,7 @@ const setState = (layer: Layer, state: LayerState) => {
 const fail = (layer: Layer, reason: string) => {
   if (layer.state === "failed") return;
   if (layer.frame !== undefined) cancelAnimationFrame(layer.frame);
+  if (layer.settle !== undefined) cancelAnimationFrame(layer.settle);
   setState(layer, "failed");
   layer.shader?.destroy();
   console.info(`[home] ${layer.stateKey} unavailable (${reason}); showing the static fallback.`);
@@ -162,11 +165,23 @@ const applyMotion = (layer: Layer) => {
   if (!shader || layer.state === "failed") return;
 
   for (const [id, props] of Object.entries(layer.motion(isStill()))) shader.update(id, props);
+  if (layer.settle !== undefined) cancelAnimationFrame(layer.settle);
+  layer.settle = undefined;
   // Stopping the loop is what stops the GPU work (a paused shader still
   // redraws on resize). Reduced motion waits for "ready": the mark check needs
   // live frames, and a loop paused before the SDF upload keeps an empty frame.
-  if (document.hidden || (isStill() && layer.state === "ready")) shader.pause();
-  else shader.resume();
+  if (document.hidden) shader.pause();
+  else if (isStill() && layer.state === "ready") {
+    // Shaders only draws updated props on its next frame, so let the loop run
+    // one more frame (the level pose, speed 0) before stopping it.
+    shader.resume();
+    layer.settle = requestAnimationFrame(() => {
+      layer.settle = requestAnimationFrame(() => {
+        layer.settle = undefined;
+        if (layer.state === "ready" && isStill() && !document.hidden) shader.pause();
+      });
+    });
+  } else shader.resume();
 };
 
 const applyMotionToAll = () => layers.forEach(applyMotion);
@@ -259,6 +274,7 @@ const mount = async (
         if (layer.state === "failed") return;
         // Recoverable loss: show the fallback now; the rebuild calls onReady.
         if (layer.frame !== undefined) cancelAnimationFrame(layer.frame);
+        if (layer.settle !== undefined) cancelAnimationFrame(layer.settle);
         setState(layer, "pending");
       },
     });
