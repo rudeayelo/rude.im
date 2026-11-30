@@ -46,10 +46,6 @@ const pageDescription =
               ? "light"
               : "dark";
         document.documentElement.dataset.theme = theme;
-        // Exploration: ?light=flat drops the studio background in light.
-        if (theme === "light" && new URLSearchParams(location.search).get("light") === "flat") {
-          document.documentElement.dataset.light = "flat";
-        }
         document.querySelector('meta[name="color-scheme"]').content = theme;
         document.querySelector('meta[name="theme-color"]').content =
           theme === "light" ? "#FFFFFF" : "#181A1B";
@@ -108,11 +104,6 @@ const pageDescription =
     /* The fallback mark in the hologram's grey (Printed Layers "Logo Color"). */
     --logo-tint: #abaeb0;
     --logo-tint-opacity: 1;
-  }
-
-  /* Exploration (?light=flat): no studio, plain white page, the original text grey. */
-  :root[data-theme="light"][data-light="flat"] {
-    --text: #5e6b72;
   }
 
   body {
@@ -290,10 +281,6 @@ const pageDescription =
    */
   :root[data-theme="light"] .logo-canvas {
     --canvas-height: 2.355;
-  }
-
-  :root[data-light="flat"] .background {
-    display: none;
   }
 
   :root[data-logo-shader="ready"] .logo-canvas,
