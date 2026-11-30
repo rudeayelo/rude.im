@@ -136,6 +136,7 @@ const layers = [logo, background].filter((layer): layer is Layer => !!layer);
 const sdfRequest = new AbortController();
 let sdfTimer: number | undefined;
 let sdfUrl: string | undefined;
+let tornDown = false;
 
 const setState = (layer: Layer, state: LayerState) => {
   layer.state = state;
@@ -192,6 +193,7 @@ document.addEventListener("visibilitychange", applyMotionToAll);
 
 // Once nothing can draw: stop the SDF request, free its blob, stop listening.
 const teardown = () => {
+  tornDown = true;
   clearTimeout(sdfTimer);
   sdfRequest.abort();
   if (sdfUrl) URL.revokeObjectURL(sdfUrl);
@@ -254,7 +256,10 @@ const loadSdf = async () => {
   try {
     const response = await fetch(SDF_URL, { signal: sdfRequest.signal });
     if (!response.ok) throw new Error(`sdf-http-${response.status}`);
-    sdfUrl = URL.createObjectURL(await response.blob());
+    const body = await response.blob();
+    // The body can finish after teardown (nothing will draw): no blob URL then.
+    if (tornDown) throw new DOMException("SDF no longer needed", "AbortError");
+    sdfUrl = URL.createObjectURL(body);
     return sdfUrl;
   } finally {
     clearTimeout(sdfTimer);
