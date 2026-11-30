@@ -92,6 +92,8 @@ type Layer = {
 
 // Set before first paint by the head script (?theme= override, else the system).
 const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+// Exploration: ?light=flat keeps the light mark but drops the studio layer.
+const flatLight = theme === "light" && document.documentElement.dataset.light === "flat";
 
 // Without matchMedia: motion allowed, no fine pointer (the light mark stays level).
 const media = (query: string) =>
@@ -124,7 +126,7 @@ const logo: Layer | undefined = createLayer("[data-logo-canvas]", "logoShader", 
       }
     : { [LOGO_ID]: { speed: still ? 0 : LOGO_SPEED } },
 );
-const background: Layer | undefined = createLayer(
+const background: Layer | undefined = flatLight ? undefined : createLayer(
   "[data-background-canvas]",
   "backgroundShader",
   (still) =>
