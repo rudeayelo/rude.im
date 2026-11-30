@@ -36,10 +36,13 @@ const pageDescription =
       // load: a system change while the page is open applies on the next load.
       {
         const override = new URLSearchParams(location.search).get("theme");
+        const prefersLight =
+          typeof matchMedia === "function" &&
+          matchMedia("(prefers-color-scheme: light)").matches;
         const theme =
           override === "light" || override === "dark"
             ? override
-            : matchMedia("(prefers-color-scheme: light)").matches
+            : prefersLight
               ? "light"
               : "dark";
         document.documentElement.dataset.theme = theme;

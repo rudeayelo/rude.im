@@ -93,17 +93,20 @@ type Layer = {
 // Set before first paint by the head script (?theme= override, else the system).
 const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
 
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const isStill = () => reducedMotion.matches;
+// Without matchMedia: motion allowed, no fine pointer (the light mark stays level).
+const media = (query: string) =>
+  typeof window.matchMedia === "function" ? window.matchMedia(query) : undefined;
+const reducedMotion = media("(prefers-reduced-motion: reduce)");
+const isStill = () => reducedMotion?.matches ?? false;
 // A mouse to tilt the light mark with; touch screens keep it level.
-const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+const finePointer = media("(hover: hover) and (pointer: fine)");
 
 // The light mark's shape. Shaders redraws on pointer moves even while paused,
 // so a still mark (reduced motion, no mouse) gets a fixed rotY, not the driver.
 const logoShape = (still: boolean) => ({
   ...PRINTED_LAYERS.shape,
   svgUrl: "/brand/logo.svg",
-  rotY: still || !finePointer.matches ? 0 : PRINTED_LAYERS.rotY,
+  rotY: still || !finePointer?.matches ? 0 : PRINTED_LAYERS.rotY,
 });
 
 const createLayer = (selector: string, stateKey: Layer["stateKey"], motion: Layer["motion"]) => {
@@ -188,7 +191,7 @@ const applyMotion = (layer: Layer) => {
 };
 
 const applyMotionToAll = () => layers.forEach(applyMotion);
-reducedMotion.addEventListener("change", applyMotionToAll);
+reducedMotion?.addEventListener("change", applyMotionToAll);
 document.addEventListener("visibilitychange", applyMotionToAll);
 
 // Once nothing can draw: stop the SDF request, free its blob, stop listening.
@@ -197,7 +200,7 @@ const teardown = () => {
   clearTimeout(sdfTimer);
   sdfRequest.abort();
   if (sdfUrl) URL.revokeObjectURL(sdfUrl);
-  reducedMotion.removeEventListener("change", applyMotionToAll);
+  reducedMotion?.removeEventListener("change", applyMotionToAll);
   document.removeEventListener("visibilitychange", applyMotionToAll);
 };
 
