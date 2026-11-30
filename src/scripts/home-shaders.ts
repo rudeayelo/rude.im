@@ -84,6 +84,8 @@ type Layer = {
   motion: (still: boolean) => Record<string, Record<string, unknown>>;
   /** The queued mark check, if any. */
   frame?: number;
+  /** False while a device-loss rebuild hasn't drawn its first frame yet. */
+  drawing?: boolean;
   /** The queued pause that waits for one frame with the still props. */
   settle?: number;
 };
@@ -221,7 +223,8 @@ const showsMark = (canvas: HTMLCanvasElement) => {
 
 // Ready on the first frame that contains the mark; fails after
 // MARK_TIMEOUT_MS of rendering. rAF stops in a hidden tab, and the capped gap
-// keeps time away from counting.
+// keeps time away from counting. While a rebuild hasn't drawn yet the canvas
+// isn't read, but the clock runs, so a rebuild that never draws falls back.
 const watchForMark = (layer: Layer) => {
   if (layer.frame !== undefined) cancelAnimationFrame(layer.frame);
   let elapsed = 0;
@@ -231,7 +234,13 @@ const watchForMark = (layer: Layer) => {
     layer.frame = undefined;
     elapsed += Math.min(now - last, 100);
     last = now;
-    if (showsMark(layer.canvas)) setReady(layer);
+    let marked: boolean;
+    try {
+      marked = layer.drawing !== false && showsMark(layer.canvas);
+    } catch {
+      return fail(layer, "readback-failed");
+    }
+    if (marked) setReady(layer);
     else if (elapsed > MARK_TIMEOUT_MS) fail(layer, "no-mark");
     else layer.frame = requestAnimationFrame(tick);
   };
@@ -264,6 +273,7 @@ const mount = async (
     shader = await create({
       onReady: () => {
         if (layer.state !== "pending") return;
+        layer.drawing = true;
         // Also the first frame after a device-loss rebuild, which starts from
         // the speeds the shader was created with.
         applyMotion(layer);
@@ -273,9 +283,15 @@ const mount = async (
         if (TERMINAL_REASONS.has(reason)) return fail(layer, reason);
         if (layer.state === "failed") return;
         // Recoverable loss: show the fallback now; the rebuild calls onReady.
+        // The logo's readiness clock starts now, so a rebuild that never draws
+        // falls back after MARK_TIMEOUT_MS.
         if (layer.frame !== undefined) cancelAnimationFrame(layer.frame);
         if (layer.settle !== undefined) cancelAnimationFrame(layer.settle);
         setState(layer, "pending");
+        if (layer === logo) {
+          layer.drawing = false;
+          watchForMark(layer);
+        }
       },
     });
   } catch (error) {
@@ -365,8 +381,11 @@ const start = async () => {
               },
               { ...callbacks, disableTelemetry: true, toneMapping: "aces" },
             ),
-      // The first frames can come before the SDF is on the GPU.
-      () => watchForMark(logo),
+      // The first frames can come before the SDF is on the GPU. After a device
+      // loss the check (and its clock) is already running from the rebuild.
+      () => {
+        if (logo.frame === undefined) watchForMark(logo);
+      },
     ),
     background &&
       mount(
