@@ -1,9 +1,11 @@
 ---
+import "../styles/allo.css";
 import "../styles/links.css";
+import "../styles/typography.css";
 
-const pageTitle = "Rude Ayelo / Experiments";
+const pageTitle = "Rude Ayelo";
 const pageDescription =
-  "A lightweight personal hub for frontend, UX and web platform experiments by Rude Ayelo.";
+  "I lead teams building products at scale, aligning leadership, product vision and UX to drive clarity, quality and momentum.";
 ---
 
 <!doctype html>
@@ -11,7 +13,8 @@ const pageDescription =
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#181A1B" />
     <meta name="generator" content={Astro.generator} />
     <meta name="description" content={pageDescription} />
     <meta property="og:type" content="website" />
@@ -19,171 +22,330 @@ const pageDescription =
     <meta property="og:description" content={pageDescription} />
     <meta name="twitter:card" content="summary" />
     <title>{pageTitle}</title>
+    <link
+      rel="preload"
+      href="/fonts/Allo-Rond25-Regular-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <script is:inline>
+      // Theme before first paint: ?theme=light|dark forces one (for review),
+      // otherwise the system preference. Everything themed keys off
+      // data-theme, so the text and the shaders always agree. Chosen once per
+      // load: a system change while the page is open applies on the next load.
       {
-        const storageKey = "rude-theme";
-        const storedTheme = localStorage.getItem(storageKey);
-        const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches
-          ? "dark"
-          : "light";
-        const theme = storedTheme === "light" || storedTheme === "dark"
-          ? storedTheme
-          : systemTheme;
-
+        const override = new URLSearchParams(location.search).get("theme");
+        const prefersLight =
+          typeof matchMedia === "function" &&
+          matchMedia("(prefers-color-scheme: light)").matches;
+        const theme =
+          override === "light" || override === "dark"
+            ? override
+            : prefersLight
+              ? "light"
+              : "dark";
         document.documentElement.dataset.theme = theme;
         document.querySelector('meta[name="color-scheme"]').content = theme;
+        document.querySelector('meta[name="theme-color"]').content =
+          theme === "light" ? "#FFFFFF" : "#181A1B";
       }
     </script>
   </head>
   <body>
-    <main>
-      <button id="theme-toggle" type="button">✧ Toggle dark mode</button>
-      <p>Hi — I’m Rude Ayelo.</p>
-      <p>
-        I lead teams building products at scale, aligning leadership, frontend
-        architecture and UX to drive clarity, quality and momentum.
-      </p>
-      <p>Engineering lead at <a href="https://g2.com">G2</a></p>
-      <section aria-labelledby="quote-label">
-        <p id="quote-label">I was once told</p>
-        <blockquote>
-          <p>“You’re not rude at all”</p>
-          <footer>— Ironhack student, 2015</footer>
-        </blockquote>
-      </section>
-      <pre>│ Flight  │ Destination ↑           │ Departing  │ Gate  │ Status       │
-├─────────┼─────────────────────────┼────────────┼───────┼──────────────┤
-│ LH789   │ EUR Europa 1            │ 13:45      │ Z23   │ Delayed      │
-│ XX123   │ KBA Kuiper Alpha        │ 08:00      │ 22    │ On Time      │</pre>
-      <pre aria-label="A rounded box drawn entirely with text characters">╭──────────────────────────────────────╮
-│ Terminal surface / experiment 001    │
-│                                      │
-│ Everything here is made out of type. │
-│ No borders. No radius. Just glyphs.  │
-╰──────────────────────────────────────╯</pre>
-      <pre>░░░░░░░░░░
-▒▒▒▒▒▒▒▒▒▒
-▓▓▓▓▓▓▓▓▓▓</pre>
-      <section aria-label="Typography size and tracking tests">
-        <p class="type-test-120">Rude Ayelo</p>
-        <p class="type-test-56">Rude Ayelo</p>
-        <p class="type-test-11">Rude Ayelo</p>
-      </section>
+    <canvas class="background" data-background-canvas aria-hidden="true"></canvas>
+    <main class="card type-body">
+      <div class="mark">
+        <h1 class="logo">
+          <span class="logo-mark" role="img" aria-label="Rude Ayelo">
+            <span class="logo-fallback"></span>
+            <canvas class="logo-canvas" data-logo-canvas></canvas>
+          </span>
+        </h1>
+      </div>
+      <div class="copy">
+        <p>
+          Hi, I’m <strong>Rude Ayelo</strong>. I lead teams building products at scale, aligning
+          leadership, product vision and UX to drive clarity, quality and
+          momentum.
+        </p>
+        <p>Engineering lead at <a href="https://g2.com">G2</a></p>
+      </div>
     </main>
     <script>
-      const storageKey = "rude-theme";
-      const root = document.documentElement;
-      const colorScheme = document.querySelector('meta[name="color-scheme"]');
-      const toggle = document.querySelector("#theme-toggle");
-      const systemPreference = window.matchMedia("(prefers-color-scheme: dark)");
-
-      const renderToggle = () => {
-        const isDark = root.dataset.theme === "dark";
-        toggle.textContent = isDark
-          ? "✦ Toggle light mode"
-          : "✧ Toggle dark mode";
-        toggle.setAttribute("aria-pressed", String(isDark));
-      };
-
-      const applyTheme = (theme) => {
-        root.dataset.theme = theme;
-        colorScheme.setAttribute("content", theme);
-        renderToggle();
-      };
-
-      toggle.addEventListener("click", () => {
-        const theme = root.dataset.theme === "dark" ? "light" : "dark";
-
-        localStorage.setItem(storageKey, theme);
-        applyTheme(theme);
-      });
-
-      systemPreference.addEventListener("change", (event) => {
-        if (!localStorage.getItem(storageKey)) {
-          applyTheme(event.matches ? "dark" : "light");
-        }
-      });
-
-      renderToggle();
+      import "../scripts/home-shaders";
     </script>
   </body>
 </html>
 
 <style is:global>
-  @font-face {
-    font-family: "Departure Mono";
-    src: url("/fonts/DepartureMono-Regular.woff2") format("woff2");
-    font-style: normal;
-    font-weight: 400;
-    font-display: swap;
-  }
-
   :root {
-    color-scheme: light dark;
-    --background: #f4f5f5;
-    --text: #001e33;
-    --link: #566268;
+    color-scheme: dark;
+    --background: #181a1b;
+    --text: #869399;
+    /* Never darker than the text; links.css adds the ↗ so colour isn't the only cue. */
+    --link: #a7adb0;
+    --link-hover: #e4e6e7;
+    --logo-tint: #d6f1ff;
+    --logo-tint-opacity: 0.72;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
   }
 
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme]) {
-      --background: #111213;
-      --text: #e4e6e7;
-      --link: #a7adb0;
-    }
-  }
-
+  /* Light: the Printed Layers hologram mark on a plain white page. */
   :root[data-theme="light"] {
     color-scheme: light;
-  }
-
-  :root[data-theme="dark"] {
-    color-scheme: dark;
-    --background: #111213;
-    --text: #e4e6e7;
-    --link: #a7adb0;
+    --background: #ffffff;
+    --text: #5e6b72;
+    --link: #3a4247;
+    --link-hover: #1f2427;
+    /*
+     * The fallback mark: the hologram's grey (Printed Layers "Logo Color") at the
+     * opacity whose flat tone on white matches the effect's average (measured
+     * luminance 0.757, about #E1E1E2), so the swap doesn't change the tone.
+     */
+    --logo-tint: #abaeb0;
+    --logo-tint-opacity: 0.36;
   }
 
   body {
+    margin: 0;
     background: var(--background);
     color: var(--text);
-    font-family: "Departure Mono", monospace;
-    font-size: 16.5px;
-    font-size-adjust: from-font;
-  }
-
-  button {
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
   }
 
   a {
     color: var(--link);
   }
 
-  pre {
-    font-family: inherit;
+  /*
+   * The name takes the link colour but isn't a link: <strong> marks it as the
+   * sentence's key phrase (it still stands out without CSS), at the text weight.
+   * Only links get the ↗ (links.css), so the G2 link stays the one link.
+   */
+  .copy strong {
+    font-weight: inherit;
+    color: var(--link);
+  }
+
+  a:hover {
+    color: var(--link-hover);
+  }
+
+  a:focus-visible {
+    outline: 1px solid currentColor;
+    outline-offset: 4px;
+  }
+</style>
+
+<style>
+  /*
+   * The background is soft, zoom-blurred cloth and is by far the most
+   * expensive layer, so it renders at about half the CSS resolution (a
+   * smaller canvas scaled up) whatever the screen density.
+   */
+  .background {
+    --downscale: 2;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    width: calc(100% / var(--downscale));
+    height: calc(100% / var(--downscale));
+    scale: var(--downscale);
+    transform-origin: 0 0;
+    opacity: 0;
+  }
+
+  @media (min-resolution: 1.5dppx) {
+    .background {
+      --downscale: 3;
+    }
+  }
+
+  @media (min-resolution: 2dppx) {
+    .background {
+      --downscale: 4;
+    }
+  }
+
+  /*
+   * Mark and text as one group, centred in the viewport; when it is taller
+   * the page simply scrolls from the top. Phones: one column, the mark above
+   * the text on its left edge. From 680 px: mark left, text right.
+   */
+  .card {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2lh;
+    min-height: 100svh;
+    padding: 48px 24px;
+    /* The logo canvas is taller than the mark; its transparent edge mustn't add scroll. */
+    overflow-y: clip;
+    /* The homepage reads in Allo; .type-body keeps the size (18 px on desktop, below). */
+    font-family: "Allo", system-ui, sans-serif;
+    line-height: 1.5;
+    text-align: start;
+  }
+
+  /*
+   * The text column. The mark's wrapper shares its width and is the size
+   * container the mark is measured against (cqw).
+   */
+  .mark,
+  .copy {
+    width: 100%;
+    /* em, not ch: the width must not change when the web font swaps in. */
+    max-width: 24.25em;
+  }
+
+  .mark {
+    container-type: inline-size;
+    display: flex;
+  }
+
+  .copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1lh;
+  }
+
+  .copy p {
+    margin: 0;
+  }
+
+  /* Desktop: a step up for the text (homepage only; the styleguide keeps 16.5 px). */
+  @media (min-width: 1024px) {
+    .card {
+      font-size: 18px;
+    }
+  }
+
+  /*
+   * The layout box is exactly the lettermark (572 × 505); the fallback mark
+   * fills it like the chrome does, so the fallback → chrome swap never moves.
+   * Chrome draws the mark relative to its canvas height: at scale 0.55 the
+   * mark fills this box when the canvas is twice the box tall, and the
+   * chrome's look (bevel, doming) depends on that ratio, so the canvas stays
+   * 2× tall (and a little wider than the box, for the edge highlights).
+   */
+  .logo {
+    /* Phones: half the text column. */
+    --logo-width: 50cqw;
+    position: relative;
+    flex: none;
+    width: var(--logo-width);
+    aspect-ratio: 572 / 505;
+    margin: 0;
+    /* An h1: take the card's font size and line height so lh matches the text. */
     font-size: inherit;
+    line-height: inherit;
   }
 
-  .type-test-120 {
-    font-size: 120px;
-    letter-spacing: -10px;
+  .logo-mark {
+    position: absolute;
+    inset: 0;
   }
 
-  .type-test-56 {
-    font-size: 56px;
-    letter-spacing: -5px;
+  .logo-fallback {
+    position: absolute;
+    inset: 0;
+    background: var(--logo-tint);
+    opacity: var(--logo-tint-opacity);
+    mask: url("/brand/logo.svg") center / contain no-repeat;
   }
 
-  .type-test-11 {
-    font-size: 11px;
-    text-transform: uppercase;
+  .logo-canvas {
+    /* Canvas height ÷ box width: the mark fills the box at the shader's scale. */
+    --canvas-height: 2;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: calc(var(--logo-width) * 1.2);
+    height: calc(var(--logo-width) * var(--canvas-height));
+    translate: -50% -50%;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /*
+   * A mark this small gets few pixels, and its edges alias below 2× density.
+   * There the canvas is laid out at twice the size and scaled back down:
+   * Shaders sizes it from the untransformed box, so it renders 2× the pixels
+   * while the mark-to-canvas ratio (and so the chrome's look) stays the same.
+   */
+  @media (max-resolution: 1.99dppx) {
+    .logo-canvas {
+      width: calc(var(--logo-width) * 1.2 * 2);
+      height: calc(var(--logo-width) * var(--canvas-height) * 2);
+      scale: 0.5;
+    }
+  }
+
+  /*
+   * Light: Printed Layers draws its extruded, tilted mark at scale 0.44; level
+   * (rotY 0) its visible bounds are 0.400 × 0.375 of the canvas height,
+   * centred. A canvas 2.355 boxes tall makes the visible mark exactly as tall
+   * as the box (and 94 % of its width), centred in it.
+   */
+  :root[data-theme="light"] .logo-canvas {
+    --canvas-height: 2.355;
+  }
+
+  :root[data-theme="light"] .background {
+    display: none;
+  }
+
+  :root[data-logo-shader="ready"] .logo-canvas,
+  :root[data-background-shader="ready"] .background {
+    opacity: 1;
+  }
+
+  :root[data-logo-shader="ready"] .logo-fallback,
+  :root[data-logo-shader="failed"] .logo-canvas,
+  :root[data-background-shader="failed"] .background {
+    opacity: 0;
+  }
+
+  :root[data-logo-shader="failed"] .logo-canvas,
+  :root[data-background-shader="failed"] .background {
+    visibility: hidden;
+  }
+
+  /*
+   * Fade only on the way into a shader. Falling back (device loss, failure)
+   * is instant, so the flat mark is never fading in over an empty box.
+   */
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-logo-shader="ready"] .logo-canvas,
+    :root[data-logo-shader="ready"] .logo-fallback,
+    :root[data-background-shader="ready"] .background {
+      transition: opacity 600ms ease;
+    }
+  }
+
+  /*
+   * From 680 px the pair fits side by side: mark left, text right, centred
+   * on the page and on each other. The mark is 1.2× the text block's height
+   * (6lh against 5lh: three tagline lines, the 1lh gap and the role line),
+   * in lh so it follows the text size.
+   */
+  @media (min-width: 680px) {
+    .card {
+      display: grid;
+      /* The mark's own width (its wrapper is a size container, so not auto). */
+      grid-template-columns: calc(6lh * 572 / 505) 24.25em;
+      justify-content: center;
+      align-items: center;
+      gap: 0 3lh;
+    }
+
+    .logo {
+      --logo-width: calc(6lh * 572 / 505);
+    }
   }
 </style>
