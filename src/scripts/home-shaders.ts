@@ -79,6 +79,10 @@ type Layer = {
   drawing?: boolean;
   /** The queued pause that waits for one frame with the still props. */
   settle?: number;
+  /** Whether the canvas is in view (Shaders skips draws when it isn't). */
+  inView?: boolean;
+  /** A pause put off because the canvas was out of view. */
+  settleInView?: boolean;
 };
 
 // Set before first paint by the head script (?theme= override, else the system).
@@ -163,6 +167,7 @@ const applyMotion = (layer: Layer) => {
   for (const [id, props] of Object.entries(layer.motion(isStill()))) shader.update(id, props);
   if (layer.settle !== undefined) cancelAnimationFrame(layer.settle);
   layer.settle = undefined;
+  layer.settleInView = false;
   // Stopping the loop is what stops the GPU work (a paused shader still
   // redraws on resize). Reduced motion waits for "ready": the mark check needs
   // live frames, and a loop paused before the SDF upload keeps an empty frame.
@@ -174,11 +179,33 @@ const applyMotion = (layer: Layer) => {
     layer.settle = requestAnimationFrame(() => {
       layer.settle = requestAnimationFrame(() => {
         layer.settle = undefined;
-        if (layer.state === "ready" && isStill() && !document.hidden) shader.pause();
+        if (layer.state !== "ready" || !isStill() || document.hidden) return;
+        // Out of view, Shaders skips the draw (and doesn't redraw on return),
+        // so pause only once a frame can really render: see inView below.
+        if (layer.inView === false) layer.settleInView = true;
+        else shader.pause();
       });
     });
   } else shader.resume();
 };
+
+// Tracks whether each canvas is in view, with the same margin Shaders uses for
+// its own draw skipping, and finishes a settle that was put off out of view.
+const inView =
+  typeof IntersectionObserver === "function"
+    ? new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            const layer = layers.find((each) => each.canvas === entry.target);
+            if (!layer) continue;
+            layer.inView = entry.isIntersecting;
+            if (entry.isIntersecting && layer.settleInView) applyMotion(layer);
+          }
+        },
+        { rootMargin: "128px" },
+      )
+    : undefined;
+layers.forEach((layer) => inView?.observe(layer.canvas));
 
 const applyMotionToAll = () => layers.forEach(applyMotion);
 reducedMotion?.addEventListener("change", applyMotionToAll);
@@ -192,6 +219,7 @@ const teardown = () => {
   if (sdfUrl) URL.revokeObjectURL(sdfUrl);
   reducedMotion?.removeEventListener("change", applyMotionToAll);
   document.removeEventListener("visibilitychange", applyMotionToAll);
+  inView?.disconnect();
 };
 
 const setReady = (layer: Layer) => {
