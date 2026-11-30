@@ -65,6 +65,12 @@ const TERMINAL_REASONS = new Set([
 
 type LayerState = "pending" | "ready" | "failed";
 
+// How long the loop keeps running in view after a motion update before a
+// reduced-motion pause. Shaders 4.0.7 has no "frame drawn" signal and skips any
+// frame less than 15.67 ms after its last draw (so at 150 Hz two frames can
+// both be skipped). Time, not a frame count: several draws at any refresh rate.
+const SETTLE_MS = 100;
+
 type Layer = {
   canvas: HTMLCanvasElement;
   /** Root data attribute: absent while pending, then "ready" or "failed". */
@@ -77,10 +83,12 @@ type Layer = {
   frame?: number;
   /** False while a device-loss rebuild hasn't drawn its first frame yet. */
   drawing?: boolean;
-  /** The queued pause that waits for one frame with the still props. */
+  /** The queued check that pauses once the still props have been drawn. */
   settle?: number;
   /** Whether the canvas is in view (Shaders skips draws when it isn't). */
   inView?: boolean;
+  /** When the canvas last came into view (performance.now()). */
+  inViewSince?: number;
   /** A pause put off because the canvas was out of view. */
   settleInView?: boolean;
 };
@@ -173,19 +181,24 @@ const applyMotion = (layer: Layer) => {
   // live frames, and a loop paused before the SDF upload keeps an empty frame.
   if (document.hidden) shader.pause();
   else if (isStill() && layer.state === "ready") {
-    // Shaders only draws updated props on its next frame, so let the loop run
-    // one more frame (the level pose, speed 0) before stopping it.
+    // Shaders draws updated props only on a later frame of its loop, so keep
+    // the loop running (the level pose, speed 0) for SETTLE_MS in view, then stop.
     shader.resume();
-    layer.settle = requestAnimationFrame(() => {
-      layer.settle = requestAnimationFrame(() => {
-        layer.settle = undefined;
-        if (layer.state !== "ready" || !isStill() || document.hidden) return;
-        // Out of view, Shaders skips the draw (and doesn't redraw on return),
-        // so pause only once a frame can really render: see inView below.
-        if (layer.inView === false) layer.settleInView = true;
-        else shader.pause();
-      });
-    });
+    const updatedAt = performance.now();
+    const check = () => {
+      layer.settle = undefined;
+      if (layer.state !== "ready" || !isStill() || document.hidden) return;
+      // Out of view, Shaders skips draws (and doesn't redraw on return), so the
+      // pause waits until the canvas is back: see inView below.
+      if (layer.inView === false) {
+        layer.settleInView = true;
+        return;
+      }
+      const since = Math.max(updatedAt, layer.inViewSince ?? 0);
+      if (performance.now() - since < SETTLE_MS) layer.settle = requestAnimationFrame(check);
+      else shader.pause();
+    };
+    layer.settle = requestAnimationFrame(check);
   } else shader.resume();
 };
 
@@ -198,6 +211,7 @@ const inView =
           for (const entry of entries) {
             const layer = layers.find((each) => each.canvas === entry.target);
             if (!layer) continue;
+            if (entry.isIntersecting && layer.inView !== true) layer.inViewSince = performance.now();
             layer.inView = entry.isIntersecting;
             if (entry.isIntersecting && layer.settleInView) applyMotion(layer);
           }
