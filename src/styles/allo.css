@@ -1,14 +1,14 @@
 /*
  * Allo by Josh Puckett (https://allo.joshpuckett.me), SIL Open Font License 1.1
- * (public/fonts/OFL.txt). Self-hosted variable font from allo-font 1.1.0
- * (upright, family "Allo Variable"): axes opsz 9–32, wght 100–900, ROND
- * 0–100. While the owner tunes the axes it ships whole; once the values are
- * chosen it goes back to a static Latin subset at those values.
+ * (public/fonts/OFL.txt). Self-hosted static instance of allo-font 1.1.0
+ * pinned with fontTools at ROND 25, wght 400, opsz 16.5 (the homepage text
+ * size) and subset to Basic Latin, Latin-1, curly quotes, dashes, the
+ * ellipsis and arrows.
  */
 @font-face {
-  font-family: "Allo Variable";
-  src: url("/fonts/AlloVariable.woff2") format("woff2");
+  font-family: "Allo";
+  src: url("/fonts/Allo-Rond25-Regular-latin.woff2") format("woff2");
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 400;
   font-display: swap;
 }
