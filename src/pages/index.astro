@@ -93,17 +93,20 @@ const pageDescription =
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Light: Printed Layers (hologram mark over a studio background shader). */
+  /* Light: the Printed Layers hologram mark on a plain white page. */
   :root[data-theme="light"] {
     color-scheme: light;
-    /* Before the studio shader draws, and without WebGPU. */
     --background: #ffffff;
-    --text: #464f55;
+    --text: #5e6b72;
     --link: #3a4247;
     --link-hover: #1f2427;
-    /* The fallback mark in the hologram's grey (Printed Layers "Logo Color"). */
+    /*
+     * The fallback mark: the hologram's grey (Printed Layers "Logo Color") at the
+     * opacity whose flat tone on white matches the effect's average (measured
+     * luminance 0.757, about #E1E1E2), so the swap doesn't change the tone.
+     */
     --logo-tint: #abaeb0;
-    --logo-tint-opacity: 1;
+    --logo-tint-opacity: 0.36;
   }
 
   body {
@@ -281,6 +284,10 @@ const pageDescription =
    */
   :root[data-theme="light"] .logo-canvas {
     --canvas-height: 2.355;
+  }
+
+  :root[data-theme="light"] .background {
+    display: none;
   }
 
   :root[data-logo-shader="ready"] .logo-canvas,
