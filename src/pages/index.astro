@@ -48,7 +48,7 @@ const pageDescription =
         document.documentElement.dataset.theme = theme;
         document.querySelector('meta[name="color-scheme"]').content = theme;
         document.querySelector('meta[name="theme-color"]').content =
-          theme === "light" ? "#CECECE" : "#181A1B";
+          theme === "light" ? "#FFFFFF" : "#181A1B";
       }
     </script>
   </head>
@@ -96,17 +96,14 @@ const pageDescription =
   /* Light: Printed Layers (hologram mark over a studio background shader). */
   :root[data-theme="light"] {
     color-scheme: light;
-    /*
-     * Before the studio shader draws, and without WebGPU: the nearest flat
-     * colour to the studio's average behind the text (#C9C9C9 at 1440 × 900,
-     * #D4D4D5 at 390 × 844).
-     */
-    --background: #cecece;
+    /* Before the studio shader draws, and without WebGPU. */
+    --background: #ffffff;
     --text: #464f55;
     --link: #3a4247;
     --link-hover: #1f2427;
-    --logo-tint: #5e6b72;
-    --logo-tint-opacity: 0.3;
+    /* The fallback mark in the hologram's grey (Printed Layers "Logo Color"). */
+    --logo-tint: #abaeb0;
+    --logo-tint-opacity: 1;
   }
 
   body {
