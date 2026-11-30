@@ -24,7 +24,7 @@ const pageDescription =
     <title>{pageTitle}</title>
     <link
       rel="preload"
-      href="/fonts/Allo-Rond40-Regular-latin.woff2"
+      href="/fonts/AlloVariable.woff2"
       as="font"
       type="font/woff2"
       crossorigin
@@ -88,6 +88,10 @@ const pageDescription =
     --link-hover: #e4e6e7;
     --logo-tint: #d6f1ff;
     --logo-tint-opacity: 0.72;
+    /* Allo's axes for the homepage text: today's look (ROND 40, 400, opsz 16.5). */
+    --allo-wght: 400;
+    --allo-rond: 40;
+    --allo-opsz: 16.5;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -177,7 +181,12 @@ const pageDescription =
     /* The logo canvas is taller than the mark; its transparent edge mustn't add scroll. */
     overflow-y: clip;
     /* The homepage reads in Allo; .type-body keeps the size (18 px on desktop, below). */
-    font-family: "Allo", system-ui, sans-serif;
+    font-family: "Allo Variable", system-ui, sans-serif;
+    font-weight: var(--allo-wght);
+    /* opsz is pinned (not tied to the font size), as the old static instance was. */
+    font-variation-settings:
+      "ROND" var(--allo-rond),
+      "opsz" var(--allo-opsz);
     line-height: 1.5;
     text-align: start;
   }
