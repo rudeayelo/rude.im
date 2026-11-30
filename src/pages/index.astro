@@ -29,6 +29,25 @@ const pageDescription =
       type="font/woff2"
       crossorigin
     />
+    <script is:inline>
+      // Theme before first paint: ?theme=light|dark forces one (for review),
+      // otherwise the system preference. Everything themed keys off
+      // data-theme, so the text and the shaders always agree. Chosen once per
+      // load: a system change while the page is open applies on the next load.
+      {
+        const override = new URLSearchParams(location.search).get("theme");
+        const theme =
+          override === "light" || override === "dark"
+            ? override
+            : matchMedia("(prefers-color-scheme: light)").matches
+              ? "light"
+              : "dark";
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="color-scheme"]').content = theme;
+        document.querySelector('meta[name="theme-color"]').content =
+          theme === "light" ? "#FFFFFF" : "#181A1B";
+      }
+    </script>
   </head>
   <body>
     <canvas class="background" data-background-canvas aria-hidden="true"></canvas>
@@ -65,9 +84,21 @@ const pageDescription =
     --link: #a7adb0;
     --link-hover: #e4e6e7;
     --logo-tint: #d6f1ff;
+    --logo-tint-opacity: 0.72;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Light: Printed Layers on white (the background shader isn't used). */
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --background: #ffffff;
+    --text: #5e6b72;
+    --link: #3a4247;
+    --link-hover: #1f2427;
+    --logo-tint: #5e6b72;
+    --logo-tint-opacity: 0.3;
   }
 
   body {
@@ -135,7 +166,7 @@ const pageDescription =
     gap: 2lh;
     min-height: 100svh;
     padding: 48px 24px;
-    /* The logo canvas is twice the mark; its transparent edge mustn't add scroll. */
+    /* The logo canvas is taller than the mark; its transparent edge mustn't add scroll. */
     overflow-y: clip;
     /* The homepage reads in Allo; .type-body keeps the size (18 px on desktop, below). */
     font-family: "Allo", system-ui, sans-serif;
@@ -206,16 +237,18 @@ const pageDescription =
     position: absolute;
     inset: 0;
     background: var(--logo-tint);
-    opacity: 0.72;
+    opacity: var(--logo-tint-opacity);
     mask: url("/brand/logo.svg") center / contain no-repeat;
   }
 
   .logo-canvas {
+    /* Canvas height ÷ box width: the mark fills the box at the shader's scale. */
+    --canvas-height: 2;
     position: absolute;
     top: 50%;
     left: 50%;
     width: calc(var(--logo-width) * 1.2);
-    height: calc(var(--logo-width) * 2);
+    height: calc(var(--logo-width) * var(--canvas-height));
     translate: -50% -50%;
     opacity: 0;
     pointer-events: none;
@@ -230,9 +263,22 @@ const pageDescription =
   @media (max-resolution: 1.99dppx) {
     .logo-canvas {
       width: calc(var(--logo-width) * 1.2 * 2);
-      height: calc(var(--logo-width) * 2 * 2);
+      height: calc(var(--logo-width) * var(--canvas-height) * 2);
       scale: 0.5;
     }
+  }
+
+  /*
+   * Light: Printed Layers draws the mark at scale 0.44, so the box is filled
+   * by a canvas 1 ÷ (0.9 × 0.44) ≈ 2.525 boxes tall (0.9 × scale × canvas
+   * height is the mark's width). It brings its own white background.
+   */
+  :root[data-theme="light"] .logo-canvas {
+    --canvas-height: 2.525;
+  }
+
+  :root[data-theme="light"] .background {
+    display: none;
   }
 
   :root[data-logo-shader="ready"] .logo-canvas,

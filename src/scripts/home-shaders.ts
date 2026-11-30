@@ -1,11 +1,12 @@
-// Homepage shaders: chrome lettermark + satin background (shaders.com, WebGPU).
+// Homepage shaders (shaders.com, WebGPU). Dark theme: chrome lettermark + satin
+// background. Light theme: Printed Layers lettermark on the plain white page.
 // The page works without this script. The flat lettermark stays visible until a
-// rendered frame contains the chrome mark, returns at once during a device loss,
-// and stays for good (background stopped and hidden) if the logo can't be drawn.
+// rendered frame contains the mark, returns at once during a device loss, and
+// stays for good (background stopped and hidden) if the logo can't be drawn.
 
 import type { ShaderInstance } from "shaders/js";
 
-const LOGO_ID = "chrome";
+const LOGO_ID = "logo";
 const SATIN_ID = "satin";
 const LOGO_SPEED = 0.5;
 const SATIN_SPEED = 1.13;
@@ -37,6 +38,9 @@ type Layer = {
   frame?: number;
 };
 
+// Set before first paint by the head script (?theme= override, else the system).
+const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const isStill = () => reducedMotion.matches;
 
@@ -48,9 +52,11 @@ const createLayer = (selector: string, stateKey: Layer["stateKey"], speeds: Laye
 const logo: Layer | undefined = createLayer("[data-logo-canvas]", "logoShader", {
   [LOGO_ID]: LOGO_SPEED,
 });
-const background: Layer | undefined = createLayer("[data-background-canvas]", "backgroundShader", {
-  [SATIN_ID]: SATIN_SPEED,
-});
+// Light has no background shader: Printed Layers brings its own white page.
+const background: Layer | undefined =
+  theme === "dark"
+    ? createLayer("[data-background-canvas]", "backgroundShader", { [SATIN_ID]: SATIN_SPEED })
+    : undefined;
 const layers = [logo, background].filter((layer): layer is Layer => !!layer);
 
 // Shaders fetches the SDF blob URL again whenever it rebuilds after a device
@@ -209,7 +215,7 @@ const mount = async (
 };
 
 const start = async () => {
-  if (!logo || !background) return;
+  if (!logo) return;
 
   // Without WebGPU, or without a usable adapter, don't download the runtime.
   if (!("gpu" in navigator) || !navigator.gpu) return failAll("unsupported");
@@ -219,82 +225,114 @@ const start = async () => {
   const [{ createShader }, sdf] = await Promise.all([import("shaders/js"), loadSdf()]);
   const still = isStill();
 
+  const shape = { shapeType: "svg", shape: JSON.stringify({ type: "svg", svgUrl: "/brand/logo.svg" }) };
+  const logoSpeed = still ? 0 : LOGO_SPEED;
+
   await Promise.all([
     mount(
       logo,
       (callbacks) =>
-        createShader(
-          logo.canvas,
-          {
-            components: [
+        theme === "light"
+          ? createShader(
+              logo.canvas,
               {
-                type: "Chrome",
-                id: LOGO_ID,
-                props: {
-                  shapeType: "svg",
-                  shape: JSON.stringify({ type: "svg", svgUrl: "/brand/logo.svg" }),
-                  shapeSdfUrl: sdf,
-                  tint: "#D6F1FF",
-                  warmColor: "#FFA94D",
-                  coolColor: "#0B96E0",
-                  scale: 0.55,
-                  bevelWidth: 0.025,
-                  curvature: 0.6,
-                  softness: 0.61,
-                  environment: 0.27,
-                  spectral: 0.99,
-                  dispersion: 0.22,
-                  speed: still ? 0 : LOGO_SPEED,
-                },
+                // Printed Layers 3 (Shaders Pro) at the owner's editor values. Its
+                // export isn't available here, so this is the package's Hologram
+                // (the effect behind those controls) plus ChromaticAberration;
+                // swap in the preset export when available.
+                components: [
+                  {
+                    type: "Hologram",
+                    id: LOGO_ID,
+                    props: {
+                      ...shape,
+                      shapeSdfUrl: sdf,
+                      color: "#FFFFFF",
+                      scale: 0.44,
+                      edgeGlow: 0.15,
+                      depthScale: 53,
+                      scanlineScale: 146,
+                      grain: 0.36,
+                      speed: logoSpeed,
+                    },
+                  },
+                  { type: "ChromaticAberration", id: "chromatic-aberration", props: { strength: 0.03 } },
+                ],
               },
-            ],
-          },
-          { ...callbacks, disableTelemetry: true, toneMapping: "aces" },
-        ),
+              { ...callbacks, disableTelemetry: true },
+            )
+          : createShader(
+              logo.canvas,
+              {
+                components: [
+                  {
+                    type: "Chrome",
+                    id: LOGO_ID,
+                    props: {
+                      ...shape,
+                      shapeSdfUrl: sdf,
+                      tint: "#D6F1FF",
+                      warmColor: "#FFA94D",
+                      coolColor: "#0B96E0",
+                      scale: 0.55,
+                      bevelWidth: 0.025,
+                      curvature: 0.6,
+                      softness: 0.61,
+                      environment: 0.27,
+                      spectral: 0.99,
+                      dispersion: 0.22,
+                      speed: logoSpeed,
+                    },
+                  },
+                ],
+              },
+              { ...callbacks, disableTelemetry: true, toneMapping: "aces" },
+            ),
       // The first frames can come before the SDF is on the GPU.
       () => watchForMark(logo),
     ),
-    mount(
-      background,
-      (callbacks) =>
-        createShader(
-          background.canvas,
-          {
-            components: [
-              {
-                type: "Satin",
-                id: SATIN_ID,
-                props: {
-                  color: "#181A1B",
-                  highlightColor: "#4F5054",
-                  anisotropy: 0.21,
-                  bloom: 0.28,
-                  breeze: 0.53,
-                  fiberAngle: 145,
-                  fill: 0.74,
-                  foldCount: 5,
-                  foldDepth: 0.48,
-                  foldDirection: 198,
-                  foldWidth: 0.3,
-                  gloss: 0.6,
-                  lightAngle: 290,
-                  pinning: 0,
-                  sheen: 0.32,
-                  weave: 0.28,
-                  speed: still ? 0 : SATIN_SPEED,
+    background &&
+      mount(
+        background,
+        (callbacks) =>
+          createShader(
+            background.canvas,
+            {
+              components: [
+                {
+                  type: "Satin",
+                  id: SATIN_ID,
+                  props: {
+                    color: "#181A1B",
+                    highlightColor: "#4F5054",
+                    anisotropy: 0.21,
+                    bloom: 0.28,
+                    breeze: 0.53,
+                    fiberAngle: 145,
+                    fill: 0.74,
+                    foldCount: 5,
+                    foldDepth: 0.48,
+                    foldDirection: 198,
+                    foldWidth: 0.3,
+                    gloss: 0.6,
+                    lightAngle: 290,
+                    pinning: 0,
+                    sheen: 0.32,
+                    weave: 0.28,
+                    speed: still ? 0 : SATIN_SPEED,
+                  },
                 },
-              },
-              {
-                type: "ZoomBlur",
-                id: "zoom-blur",
-                props: { dispersion: 0.5, focus: 0.7, intensity: 42 },
-              },
-            ],
-          },
-          { ...callbacks, disableTelemetry: true, toneMapping: "neutral" },
-        ),
-      () => setReady(background),
-    ),
+                {
+                  type: "ZoomBlur",
+                  id: "zoom-blur",
+                  props: { dispersion: 0.5, focus: 0.7, intensity: 42 },
+                },
+              ],
+            },
+            { ...callbacks, disableTelemetry: true, toneMapping: "neutral" },
+          ),
+        () => setReady(background),
+      ),
   ]);
 };
 
