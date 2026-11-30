@@ -1,5 +1,6 @@
 // Homepage shaders (shaders.com, WebGPU). Dark theme: chrome lettermark + satin
-// background. Light theme: Printed Layers lettermark on the plain white page.
+// background. Light theme: "Printed Layers 3": a hologram lettermark over a
+// studio background.
 // The page works without this script. The flat lettermark stays visible until a
 // rendered frame contains the mark, returns at once during a device loss, and
 // stays for good (background stopped and hidden) if the logo can't be drawn.
@@ -8,8 +9,54 @@ import type { ShaderInstance } from "shaders/js";
 
 const LOGO_ID = "logo";
 const SATIN_ID = "satin";
+const STUDIO_ID = "studio";
 const LOGO_SPEED = 0.5;
 const SATIN_SPEED = 1.13;
+
+// Light theme: Shaders Pro preset "Printed Layers 3" (fec20846-7c2f-4dfc-8c7e-
+// 531b3243c631), as exported by the Shaders MCP, with the owner's editor values
+// where they differ (marked "owner") and our own logo SVG/SDF instead of the
+// preset's. Every light-theme value lives here.
+const PRINTED_LAYERS = {
+  toneMapping: "cineon",
+  studio: {
+    backIntensity: 23,
+    brightness: 100,
+    center: { x: 0.5, y: 0.92 },
+    color: "#FFFFFF", // owner (same as the preset)
+    wallCurvature: 21,
+  },
+  // Not set by the preset; the library default, named so reduced motion can zero it.
+  studioAmbientSpeed: 2,
+  hologram: {
+    brightness: 3,
+    center: { x: 0.5, y: 0.5 },
+    color: "#FFFFFF", // owner (same as the preset)
+    depthLines: 1,
+    depthScale: 53, // owner; preset 28
+    distortion: 0.07,
+    edgeGlow: 0.15, // owner; preset 0.81
+    edgeSoftness: 1,
+    fill: 0.48,
+    flicker: 0,
+    grain: 0.36, // owner (same as the preset)
+    scale: 0.44, // owner; the preset leaves the default (1)
+    scanlines: 0,
+    scanlineScale: 146, // owner (same as the preset)
+    scanlineSpeed: 1.77,
+    speed: 0.5, // owner; preset 1.03
+    sweep: 0.03,
+  },
+  shape: { type: "svg", geometry: "extrude", depth: 0.5, bevel: 0.1, rotX: -39, rotZ: 0 },
+  // The preset tilts the mark with the mouse; see logoShape().
+  rotY: { type: "mouse", axis: "x", outputMin: -15, outputMax: 15, smoothing: 0.7, momentum: 0.15 },
+  chromaticAberration: {
+    strength: 0.03, // owner; preset 0.05
+    // Ours: on a transparent canvas the filter's red/blue taps fringe in
+    // saturated colours; lighten keeps them as faint as over the studio.
+    blendMode: "lighten",
+  },
+} as const;
 
 const SDF_URL = "/brand/logo_sdf.bin";
 const SDF_TIMEOUT_MS = 10_000;
@@ -33,7 +80,8 @@ type Layer = {
   stateKey: "logoShader" | "backgroundShader";
   state: LayerState;
   shader?: ShaderInstance;
-  speeds: Record<string, number>;
+  /** Props per component id for moving (false) or still (true). */
+  motion: (still: boolean) => Record<string, Record<string, unknown>>;
   /** The queued mark check, if any. */
   frame?: number;
 };
@@ -43,20 +91,40 @@ const theme = document.documentElement.dataset.theme === "light" ? "light" : "da
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const isStill = () => reducedMotion.matches;
+// A mouse to tilt the light mark with; touch screens keep it level.
+const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
 
-const createLayer = (selector: string, stateKey: Layer["stateKey"], speeds: Layer["speeds"]) => {
+// The light mark's shape. Shaders redraws on pointer moves even while paused,
+// so a still mark (reduced motion, no mouse) gets a fixed rotY, not the driver.
+const logoShape = (still: boolean) => ({
+  ...PRINTED_LAYERS.shape,
+  svgUrl: "/brand/logo.svg",
+  rotY: still || !finePointer.matches ? 0 : PRINTED_LAYERS.rotY,
+});
+
+const createLayer = (selector: string, stateKey: Layer["stateKey"], motion: Layer["motion"]) => {
   const canvas = document.querySelector<HTMLCanvasElement>(selector);
-  return canvas ? ({ canvas, stateKey, state: "pending", speeds } satisfies Layer) : undefined;
+  return canvas ? ({ canvas, stateKey, state: "pending", motion } satisfies Layer) : undefined;
 };
 
-const logo: Layer | undefined = createLayer("[data-logo-canvas]", "logoShader", {
-  [LOGO_ID]: LOGO_SPEED,
-});
-// Light has no background shader: Printed Layers brings its own white page.
-const background: Layer | undefined =
-  theme === "dark"
-    ? createLayer("[data-background-canvas]", "backgroundShader", { [SATIN_ID]: SATIN_SPEED })
-    : undefined;
+const logo: Layer | undefined = createLayer("[data-logo-canvas]", "logoShader", (still) =>
+  theme === "light"
+    ? {
+        [LOGO_ID]: {
+          speed: still ? 0 : PRINTED_LAYERS.hologram.speed,
+          shape: logoShape(still),
+        },
+      }
+    : { [LOGO_ID]: { speed: still ? 0 : LOGO_SPEED } },
+);
+const background: Layer | undefined = createLayer(
+  "[data-background-canvas]",
+  "backgroundShader",
+  (still) =>
+    theme === "light"
+      ? { [STUDIO_ID]: { ambientSpeed: still ? 0 : PRINTED_LAYERS.studioAmbientSpeed } }
+      : { [SATIN_ID]: { speed: still ? 0 : SATIN_SPEED } },
+);
 const layers = [logo, background].filter((layer): layer is Layer => !!layer);
 
 // Shaders fetches the SDF blob URL again whenever it rebuilds after a device
@@ -93,9 +161,7 @@ const applyMotion = (layer: Layer) => {
   const { shader } = layer;
   if (!shader || layer.state === "failed") return;
 
-  for (const [id, speed] of Object.entries(layer.speeds)) {
-    shader.update(id, { speed: isStill() ? 0 : speed });
-  }
+  for (const [id, props] of Object.entries(layer.motion(isStill()))) shader.update(id, props);
   // Stopping the loop is what stops the GPU work (a paused shader still
   // redraws on resize). Reduced motion waits for "ready": the mark check needs
   // live frames, and a loop paused before the SDF upload keeps an empty frame.
@@ -225,8 +291,7 @@ const start = async () => {
   const [{ createShader }, sdf] = await Promise.all([import("shaders/js"), loadSdf()]);
   const still = isStill();
 
-  const shape = { shapeType: "svg", shape: JSON.stringify({ type: "svg", svgUrl: "/brand/logo.svg" }) };
-  const logoSpeed = still ? 0 : LOGO_SPEED;
+  const logoMotion = logo.motion(still)[LOGO_ID];
 
   await Promise.all([
     mount(
@@ -236,30 +301,25 @@ const start = async () => {
           ? createShader(
               logo.canvas,
               {
-                // Printed Layers 3 (Shaders Pro) at the owner's editor values. Its
-                // export isn't available here, so this is the package's Hologram
-                // (the effect behind those controls) plus ChromaticAberration;
-                // swap in the preset export when available.
                 components: [
                   {
                     type: "Hologram",
                     id: LOGO_ID,
                     props: {
-                      ...shape,
+                      ...PRINTED_LAYERS.hologram,
+                      ...logoMotion,
+                      shapeType: "svgExtrude3D",
                       shapeSdfUrl: sdf,
-                      color: "#FFFFFF",
-                      scale: 0.44,
-                      edgeGlow: 0.15,
-                      depthScale: 53,
-                      scanlineScale: 146,
-                      grain: 0.36,
-                      speed: logoSpeed,
                     },
                   },
-                  { type: "ChromaticAberration", id: "chromatic-aberration", props: { strength: 0.03 } },
+                  {
+                    type: "ChromaticAberration",
+                    id: "chromatic-aberration",
+                    props: { ...PRINTED_LAYERS.chromaticAberration },
+                  },
                 ],
               },
-              { ...callbacks, disableTelemetry: true },
+              { ...callbacks, disableTelemetry: true, toneMapping: PRINTED_LAYERS.toneMapping },
             )
           : createShader(
               logo.canvas,
@@ -269,7 +329,8 @@ const start = async () => {
                     type: "Chrome",
                     id: LOGO_ID,
                     props: {
-                      ...shape,
+                      shapeType: "svg",
+                      shape: JSON.stringify({ type: "svg", svgUrl: "/brand/logo.svg" }),
                       shapeSdfUrl: sdf,
                       tint: "#D6F1FF",
                       warmColor: "#FFA94D",
@@ -281,7 +342,7 @@ const start = async () => {
                       environment: 0.27,
                       spectral: 0.99,
                       dispersion: 0.22,
-                      speed: logoSpeed,
+                      ...logoMotion,
                     },
                   },
                 ],
@@ -295,42 +356,56 @@ const start = async () => {
       mount(
         background,
         (callbacks) =>
-          createShader(
-            background.canvas,
-            {
-              components: [
+          theme === "light"
+            ? createShader(
+                background.canvas,
                 {
-                  type: "Satin",
-                  id: SATIN_ID,
-                  props: {
-                    color: "#181A1B",
-                    highlightColor: "#4F5054",
-                    anisotropy: 0.21,
-                    bloom: 0.28,
-                    breeze: 0.53,
-                    fiberAngle: 145,
-                    fill: 0.74,
-                    foldCount: 5,
-                    foldDepth: 0.48,
-                    foldDirection: 198,
-                    foldWidth: 0.3,
-                    gloss: 0.6,
-                    lightAngle: 290,
-                    pinning: 0,
-                    sheen: 0.32,
-                    weave: 0.28,
-                    speed: still ? 0 : SATIN_SPEED,
-                  },
+                  components: [
+                    {
+                      type: "StudioBackground",
+                      id: STUDIO_ID,
+                      props: { ...PRINTED_LAYERS.studio, ...background.motion(still)[STUDIO_ID] },
+                    },
+                  ],
                 },
+                { ...callbacks, disableTelemetry: true, toneMapping: PRINTED_LAYERS.toneMapping },
+              )
+            : createShader(
+                background.canvas,
                 {
-                  type: "ZoomBlur",
-                  id: "zoom-blur",
-                  props: { dispersion: 0.5, focus: 0.7, intensity: 42 },
+                  components: [
+                    {
+                      type: "Satin",
+                      id: SATIN_ID,
+                      props: {
+                        color: "#181A1B",
+                        highlightColor: "#4F5054",
+                        anisotropy: 0.21,
+                        bloom: 0.28,
+                        breeze: 0.53,
+                        fiberAngle: 145,
+                        fill: 0.74,
+                        foldCount: 5,
+                        foldDepth: 0.48,
+                        foldDirection: 198,
+                        foldWidth: 0.3,
+                        gloss: 0.6,
+                        lightAngle: 290,
+                        pinning: 0,
+                        sheen: 0.32,
+                        weave: 0.28,
+                        ...background.motion(still)[SATIN_ID],
+                      },
+                    },
+                    {
+                      type: "ZoomBlur",
+                      id: "zoom-blur",
+                      props: { dispersion: 0.5, focus: 0.7, intensity: 42 },
+                    },
+                  ],
                 },
-              ],
-            },
-            { ...callbacks, disableTelemetry: true, toneMapping: "neutral" },
-          ),
+                { ...callbacks, disableTelemetry: true, toneMapping: "neutral" },
+              ),
         () => setReady(background),
       ),
   ]);

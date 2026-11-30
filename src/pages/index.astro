@@ -45,7 +45,7 @@ const pageDescription =
         document.documentElement.dataset.theme = theme;
         document.querySelector('meta[name="color-scheme"]').content = theme;
         document.querySelector('meta[name="theme-color"]').content =
-          theme === "light" ? "#FFFFFF" : "#181A1B";
+          theme === "light" ? "#CECECE" : "#181A1B";
       }
     </script>
   </head>
@@ -90,10 +90,15 @@ const pageDescription =
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Light: Printed Layers on white (the background shader isn't used). */
+  /* Light: Printed Layers (hologram mark over a studio background shader). */
   :root[data-theme="light"] {
     color-scheme: light;
-    --background: #ffffff;
+    /*
+     * Before the studio shader draws, and without WebGPU: the nearest flat
+     * colour to the studio's average behind the text (#C9C9C9 at 1440 × 900,
+     * #D4D4D5 at 390 × 844).
+     */
+    --background: #cecece;
     --text: #5e6b72;
     --link: #3a4247;
     --link-hover: #1f2427;
@@ -269,16 +274,13 @@ const pageDescription =
   }
 
   /*
-   * Light: Printed Layers draws the mark at scale 0.44, so the box is filled
-   * by a canvas 1 ÷ (0.9 × 0.44) ≈ 2.525 boxes tall (0.9 × scale × canvas
-   * height is the mark's width). It brings its own white background.
+   * Light: Printed Layers draws its extruded, tilted mark at scale 0.44; level
+   * (rotY 0) its visible bounds are 0.400 × 0.375 of the canvas height,
+   * centred. A canvas 2.355 boxes tall makes the visible mark exactly as tall
+   * as the box (and 94 % of its width), centred in it.
    */
   :root[data-theme="light"] .logo-canvas {
-    --canvas-height: 2.525;
-  }
-
-  :root[data-theme="light"] .background {
-    display: none;
+    --canvas-height: 2.355;
   }
 
   :root[data-logo-shader="ready"] .logo-canvas,
