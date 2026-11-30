@@ -65,7 +65,7 @@ const pageDescription =
       </div>
       <div class="copy">
         <p>
-          Hi, I’m Rude Ayelo. I lead teams building products at scale, aligning
+          Hi, I’m <strong>Rude Ayelo</strong>. I lead teams building products at scale, aligning
           leadership, product vision and UX to drive clarity, quality and
           momentum.
         </p>
@@ -116,6 +116,16 @@ const pageDescription =
   }
 
   a {
+    color: var(--link);
+  }
+
+  /*
+   * The name takes the link colour but isn't a link: <strong> marks it as the
+   * sentence's key phrase (it still stands out without CSS), at the text weight.
+   * Only links get the ↗ (links.css), so the G2 link stays the one link.
+   */
+  .copy strong {
+    font-weight: inherit;
     color: var(--link);
   }
 
