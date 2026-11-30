@@ -31,11 +31,11 @@ const PRINTED_LAYERS = {
   hologram: {
     brightness: 3,
     center: { x: 0.5, y: 0.5 },
-    color: "#FFFFFF", // owner (same as the preset)
+    color: "#ABAEB0", // owner; preset #FFFFFF
     depthLines: 1,
-    depthScale: 53, // owner; preset 28
+    depthScale: 35, // owner; preset 28
     distortion: 0.07,
-    edgeGlow: 0.15, // owner; preset 0.81
+    edgeGlow: 2.5, // owner; preset 0.81
     edgeSoftness: 1,
     fill: 0.48,
     flicker: 0,
