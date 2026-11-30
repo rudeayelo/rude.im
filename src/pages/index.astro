@@ -1,7 +1,11 @@
 ---
+import TunePanel from "../components/TunePanel.astro";
 import "../styles/allo.css";
 import "../styles/links.css";
 import "../styles/typography.css";
+
+// Preview builds only (PUBLIC_TUNE=1): the ?tune panel for Allo's axes.
+const tune = import.meta.env.PUBLIC_TUNE === "1";
 
 const pageTitle = "Rude Ayelo";
 const pageDescription =
@@ -75,6 +79,7 @@ const pageDescription =
     <script>
       import "../scripts/home-shaders";
     </script>
+    {tune && <TunePanel />}
   </body>
 </html>
 

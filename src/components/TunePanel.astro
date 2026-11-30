@@ -1,0 +1,188 @@
+---
+// Preview-only tool for trying Allo's axes on a phone. index.astro renders it
+// only when the build has PUBLIC_TUNE=1; its style and script are inline, so a
+// production build contains none of it. Shown only with ?tune in the URL.
+---
+
+<details class="allo-tune" id="allo-tune" hidden>
+  <summary>Type</summary>
+  <div class="allo-tune-body">
+    <label>
+      <span>Weight</span>
+      <input type="range" data-axis="wght" min="100" max="900" step="1" />
+      <input type="number" data-axis="wght" min="100" max="900" step="1" />
+    </label>
+    <label>
+      <span>Round</span>
+      <input type="range" data-axis="rond" min="0" max="100" step="1" />
+      <input type="number" data-axis="rond" min="0" max="100" step="1" />
+    </label>
+    <label>
+      <span>Optical</span>
+      <input type="range" data-axis="opsz" min="9" max="32" step="0.5" />
+      <input type="number" data-axis="opsz" min="9" max="32" step="0.5" />
+    </label>
+    <label>
+      <span>Size</span>
+      <input type="range" data-axis="size" min="12" max="28" step="0.5" />
+      <input type="number" data-axis="size" min="12" max="28" step="0.5" />
+    </label>
+    <div class="allo-tune-actions">
+      <button type="button" data-tune-reset>Reset</button>
+      <button type="button" data-tune-copy>Copy CSS</button>
+    </div>
+  </div>
+</details>
+
+<style is:inline>
+  .allo-tune {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    z-index: 10;
+    max-width: calc(100vw - 24px);
+    border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--background) 94%, transparent);
+    color: var(--text);
+    font: 13px/1.4 system-ui, sans-serif;
+    font-variation-settings: normal;
+  }
+
+  .allo-tune summary {
+    padding: 6px 12px;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .allo-tune summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .allo-tune[open] summary {
+    border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  }
+
+  .allo-tune-body {
+    display: grid;
+    gap: 8px;
+    width: min(320px, calc(100vw - 50px));
+    padding: 10px 12px 12px;
+  }
+
+  .allo-tune label {
+    display: grid;
+    grid-template-columns: 4.5em 1fr 4.5em;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .allo-tune input[type="number"],
+  .allo-tune button {
+    border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+  }
+
+  .allo-tune input[type="number"] {
+    width: 100%;
+    padding: 2px 4px;
+  }
+
+  .allo-tune input[type="range"] {
+    width: 100%;
+    accent-color: currentColor;
+  }
+
+  /* Room below the text, so the collapsed panel never sits on top of it. */
+  :root[data-tune] .card {
+    padding-bottom: 72px;
+  }
+
+  .allo-tune-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+
+  .allo-tune button {
+    padding: 4px 10px;
+    cursor: pointer;
+  }
+</style>
+
+<script is:inline>
+  {
+    const params = new URLSearchParams(location.search);
+    const panel = document.getElementById("allo-tune");
+    if (panel && params.has("tune")) {
+      const root = document.documentElement;
+      const card = document.querySelector(".card");
+      const css = getComputedStyle(root);
+      // Today's values, read before anything is applied.
+      const defaults = {
+        wght: parseFloat(css.getPropertyValue("--allo-wght")),
+        rond: parseFloat(css.getPropertyValue("--allo-rond")),
+        opsz: parseFloat(css.getPropertyValue("--allo-opsz")),
+        size: parseFloat(getComputedStyle(card).fontSize),
+      };
+      const values = { ...defaults };
+      for (const key of Object.keys(values)) {
+        const v = parseFloat(params.get(key) ?? "");
+        if (Number.isFinite(v)) values[key] = v;
+      }
+
+      const apply = () => {
+        root.style.setProperty("--allo-wght", String(values.wght));
+        root.style.setProperty("--allo-rond", String(values.rond));
+        root.style.setProperty("--allo-opsz", String(values.opsz));
+        card.style.fontSize = values.size === defaults.size ? "" : `${values.size}px`;
+        for (const input of panel.querySelectorAll("input[data-axis]")) {
+          input.value = String(values[input.dataset.axis]);
+        }
+        // Keep the setting in the URL so it can be shared (other params kept).
+        const url = new URL(location.href);
+        for (const [key, value] of Object.entries(values)) url.searchParams.set(key, String(value));
+        history.replaceState(null, "", url);
+      };
+
+      panel.addEventListener("input", (event) => {
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement) || !input.dataset.axis) return;
+        const v = parseFloat(input.value);
+        if (Number.isFinite(v)) {
+          values[input.dataset.axis] = v;
+          apply();
+        }
+      });
+
+      panel.querySelector("[data-tune-reset]").addEventListener("click", () => {
+        Object.assign(values, defaults);
+        apply();
+      });
+
+      const copyButton = panel.querySelector("[data-tune-copy]");
+      copyButton.addEventListener("click", async () => {
+        const text = [
+          `--allo-wght: ${values.wght};`,
+          `--allo-rond: ${values.rond};`,
+          `--allo-opsz: ${values.opsz};`,
+          `font-size: ${values.size}px;`,
+        ].join("\n");
+        try {
+          await navigator.clipboard.writeText(text);
+          copyButton.textContent = "Copied";
+        } catch {
+          window.prompt("Copy these values:", text);
+        }
+        setTimeout(() => (copyButton.textContent = "Copy CSS"), 1500);
+      });
+
+      panel.hidden = false;
+      root.dataset.tune = "";
+      apply();
+    }
+  }
+</script>
